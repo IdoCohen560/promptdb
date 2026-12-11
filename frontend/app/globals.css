@@ -123,6 +123,8 @@ button {
 }
 button:hover:not(:disabled) { border-color: var(--line-strong); background: oklch(0.96 0.02 250); }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
+/* 44px minimum touch target on phones and tablets */
+@media (pointer: coarse) { button { min-height: 44px; } }
 
 input, select {
   font-family: var(--font-mono);
