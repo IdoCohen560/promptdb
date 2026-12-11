@@ -138,7 +138,7 @@ export default function Page() {
         )}
       </section>
 
-      <section style={{ marginTop: 18, display: "grid", gap: 18, gridTemplateColumns: "minmax(0, 1fr)" }}>
+      <section style={{ marginTop: 36, display: "grid", gap: 18, gridTemplateColumns: "minmax(0, 1fr)" }}>
         <DataSourcePicker
           source={source}
           onDemo={() => {
@@ -188,7 +188,7 @@ export default function Page() {
                 <span style={{ color: "var(--ok)", border: "1px solid var(--ok)", borderRadius: 2, padding: "0 5px", fontSize: 9.5 }}>READ-ONLY</span>
               </div>
               <pre style={{ margin: 0, padding: "13px 15px", background: "var(--paper)", border: "1px solid var(--line)", borderRadius: 3, fontFamily: "var(--font-mono)", fontSize: 13, lineHeight: 1.6, overflowX: "auto", color: "var(--ink)" }}>
-                {result.sql}
+                {result.sql.trim()}
               </pre>
             </div>
           )}
@@ -201,7 +201,7 @@ export default function Page() {
           )}
 
           {result?.answer && (
-            <p className="prose reveal" style={{ marginTop: 22, fontSize: 16, lineHeight: 1.6, maxWidth: "68ch", color: "var(--ink)" }}>{result.answer}</p>
+            <p className="prose reveal" style={{ marginTop: 22, fontSize: 16, lineHeight: 1.6, maxWidth: "68ch", color: "var(--ink)" }}>{renderBold(result.answer)}</p>
           )}
 
           {result && result.cost_usd != null && (
@@ -256,6 +256,11 @@ export default function Page() {
   );
 }
 
+// The model answers in light markdown; render its **bold** spans.
+function renderBold(text: string) {
+  return text.split(/\*\*(.+?)\*\*/g).map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part));
+}
+
 function Header({ usage, inDemo }: { usage: Usage | null; inDemo: boolean }) {
   return (
     <header style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 20, flexWrap: "wrap" }}>
@@ -266,7 +271,7 @@ function Header({ usage, inDemo }: { usage: Usage | null; inDemo: boolean }) {
           self-corrects, runs it, and explains the answer.
         </p>
       </div>
-      <div className="mono" style={{ textAlign: "right", fontSize: 12, color: "var(--ink-muted)", lineHeight: 1.7, flexShrink: 0 }}>
+      <div className="mono header-meta" style={{ fontSize: 12, color: "var(--ink-muted)", lineHeight: 1.7, flexShrink: 0 }}>
         <div>69.3% · Spider dev</div>
         <div>read-only · self-correcting</div>
         {inDemo && usage && <div style={{ color: usage.demo_open ? "var(--ok)" : "var(--danger)" }}>● demo {usage.demo_open ? "open" : "capped"}</div>}

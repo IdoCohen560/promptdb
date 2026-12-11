@@ -135,6 +135,10 @@ input, select {
 input:focus, select:focus { border-color: var(--line-strong); box-shadow: 0 0 0 3px oklch(0.46 0.13 254 / 0.12); }
 input::placeholder { color: var(--ink-muted); opacity: 0.7; }
 
+/* header stats: right-aligned beside the title, left-aligned once they wrap under it */
+.header-meta { text-align: right; }
+@media (max-width: 640px) { .header-meta { text-align: left; } }
+
 /* stage reveal */
 @keyframes reveal {
   from { opacity: 0; transform: translateY(6px); }
