@@ -1,5 +1,5 @@
 name: tests
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 jobs:
   pytest:
     runs-on: ubuntu-latest
@@ -8,7 +8,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -e ".[dev]"
+      # tests cover the API (web extra) and BYO-model clients (providers extra), not just the core agent
+      - run: pip install -e ".[dev,web,providers]"
       - name: Fetch sample DB
         run: curl -sSL -o chinook.db "https://github.com/lerocha/chinook-database/raw/master/ChinookDatabase/DataSources/Chinook_Sqlite.sqlite"
       - run: pytest -q

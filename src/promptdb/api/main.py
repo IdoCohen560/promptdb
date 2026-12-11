@@ -269,7 +269,12 @@ def query(q: Query, request: Request, x_api_key: str | None = Header(None),
     except DatabaseUnreachable as exc:
         raise HTTPException(status_code=502, detail=str(exc))
     t0 = time.monotonic()
-    result = build_graph().invoke({"question": q.question}, config=config)
+    try:
+        result = build_graph().invoke({"question": q.question}, config=config)
+    except Exception as exc:  # noqa: BLE001 — an unhandled 500 drops CORS headers; the UI sees only "Failed to fetch"
+        if getattr(exc, "status_code", None) in (401, 403):
+            raise HTTPException(status_code=401, detail="The model provider rejected your API key. Check the key and model, then try again.")
+        raise HTTPException(status_code=502, detail=f"The model call failed: {exc}"[:300])
     cost = result.get("cost_usd", 0.0)
     if not byo:
         record_demo_usage(who, cost)
