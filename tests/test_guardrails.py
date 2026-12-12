@@ -3,7 +3,7 @@
 from langgraph.graph import END, START, StateGraph
 
 from promptdb.agent import graph as G
-from promptdb.agent.guardrails import validate_credentials, validate_sql, validate_table_access
+from promptdb.agent.guardrails import redact_pii, validate_credentials, validate_sql, validate_table_access
 from promptdb.agent.state import AgentState
 
 
@@ -16,6 +16,25 @@ def test_credential_guard():
     assert validate_credentials("SELECT * FROM news_articles", cols, stars) is None        # star fine elsewhere
     assert validate_credentials("SELECT COUNT(*) FROM users", cols, stars) is None          # count(*) is not a wildcard
     assert validate_credentials("SELECT 1", set(), set()) is None
+
+
+def test_demo_pii_floor_and_whole_row_guard():
+    from promptdb.api.sample_seed import deny_columns, star_guard_tables
+    cols, stars = deny_columns(), star_guard_tables()
+    assert {"email", "password_hash", "contact_phone", "address"} <= cols
+    assert validate_credentials("SELECT email FROM users", cols, stars) is not None
+    assert validate_credentials("SELECT r.name, COUNT(*) FROM users u JOIN roles r ON r.id=u.role_id GROUP BY r.name", cols, stars) is None
+    assert validate_credentials("SELECT row_to_json(u) FROM users u", cols, stars) is not None
+    assert validate_credentials("SELECT json_agg(ul) FROM user_locations ul", cols, stars) is not None
+    assert validate_credentials("SELECT title, ROW_NUMBER() OVER () FROM news_articles", cols, stars) is None
+    assert validate_credentials("SELECT tile_lat, kbdi FROM feature_cache_kbdi", cols, stars) is None
+
+
+def test_redact_pii():
+    rows = [[1, "a.b+c@uni.edu", "(1,x@y.com,scrypt:32768:8:1$abc$def)", None, 2.5, "breaking"]]
+    out = redact_pii(rows)[0]
+    assert out[0] == 1 and out[3] is None and out[4] == 2.5 and out[5] == "breaking"
+    assert "@" not in out[1] and "@" not in out[2] and "scrypt" not in out[2]
 
 
 def test_denied_table_access_blocked():

@@ -19,6 +19,16 @@ _TABLE_RE = re.compile(r'\b(?:from|join)\s+["\']?(?:\w+\.)?(\w+)', re.IGNORECASE
 # A column wildcard in the select list ("SELECT *", "SELECT t.*", ", *") — NOT count(*).
 _STAR_RE = re.compile(r"select\s+(?:distinct\s+)?\*|,\s*\*|\b\w+\.\*", re.IGNORECASE)
 
+# Whole-row serializers return every column without naming any (e.g. row_to_json(u)).
+_WHOLE_ROW_RE = re.compile(
+    r"\b(?:row_to_json|to_jsonb?|json_agg|jsonb_agg|json_object_agg|jsonb_object_agg|hstore|row)\s*\(",
+    re.IGNORECASE,
+)
+
+# Values that must never leave the demo even if a query slips past the column guard.
+_EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_HASH_RE = re.compile(r"(?:\$2[aby]?\$|\$argon2|scrypt:|pbkdf2:)\S+")
+
 
 def validate_sql(sql: str) -> Optional[str]:
     """Return an error string if `sql` is not a safe single read-only query, else None."""
@@ -58,8 +68,21 @@ def validate_credentials(sql: str, deny_columns: set[str], star_tables: set[str]
     for c in deny_columns:
         if re.search(rf"\b{re.escape(c.lower())}\b", low):
             return f"the demo does not expose the '{c}' column"
-    if _STAR_RE.search(sql):
-        for t in star_tables:
-            if re.search(rf"\b{re.escape(t.lower())}\b", low):
+    for t in star_tables:
+        if re.search(rf"\b{re.escape(t.lower())}\b", low):
+            if _STAR_RE.search(sql):
                 return f"select explicit columns instead of * from '{t}' in the demo"
+            if _WHOLE_ROW_RE.search(sql):
+                return f"whole-row functions are not allowed on '{t}' in the demo; name the columns"
     return None
+
+
+def redact_pii(rows: list[list]) -> list[list]:
+    """Mask emails and password hashes in result cells (demo defense-in-depth behind the guards)."""
+    def clean(v):
+        if v is None or isinstance(v, (int, float, bool)):
+            return v
+        s = str(v)
+        out = _HASH_RE.sub("[redacted]", _EMAIL_RE.sub("[redacted email]", s))
+        return v if out == s else out
+    return [[clean(v) for v in r] for r in rows]

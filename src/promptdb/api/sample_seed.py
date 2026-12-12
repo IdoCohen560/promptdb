@@ -25,13 +25,19 @@ def denied_tables() -> set[str]:
     return {t.strip().lower() for t in raw.split(",") if t.strip()}
 
 
+# The demo DB is a live project with real users: credentials, contact details and home locations
+# are always guarded, whatever the env adds.
+PII_COLUMNS = {"password_hash", "email", "contact_email", "contact_phone", "address", "lat", "lon"}
+PII_TABLES = {"users", "user_locations", "notification_preferences", "user_overrides", "role_requests"}
+
+
 def deny_columns() -> set[str]:
-    """Columns the demo must never return (e.g. password_hash) — credential safety floor."""
+    """Columns the demo must never return — PII floor plus PROMPTDB_SAMPLE_DENY_COLUMNS."""
     raw = os.environ.get("PROMPTDB_SAMPLE_DENY_COLUMNS", "").strip()
-    return {c.strip().lower() for c in raw.split(",") if c.strip()}
+    return PII_COLUMNS | {c.strip().lower() for c in raw.split(",") if c.strip()}
 
 
 def star_guard_tables() -> set[str]:
-    """Tables where `SELECT *` is blocked (so a wildcard can't leak a denied column)."""
+    """Tables where `SELECT *` and whole-row reads are blocked (so they can't leak a denied column)."""
     raw = os.environ.get("PROMPTDB_SAMPLE_STAR_GUARD", "").strip()
-    return {t.strip().lower() for t in raw.split(",") if t.strip()}
+    return PII_TABLES | {t.strip().lower() for t in raw.split(",") if t.strip()}

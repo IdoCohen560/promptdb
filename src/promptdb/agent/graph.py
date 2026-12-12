@@ -14,7 +14,7 @@ from langchain_anthropic import ChatAnthropic
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
-from promptdb.agent.guardrails import validate_credentials, validate_sql, validate_table_access
+from promptdb.agent.guardrails import redact_pii, validate_credentials, validate_sql, validate_table_access
 from promptdb.agent.state import AgentState
 from promptdb.db.connection import get_engine, get_schema_text, run_select
 from promptdb.observability.cost import cost_usd
@@ -155,9 +155,11 @@ def sql_executor(state: AgentState, config=None) -> dict:
     engine = _engine_for(config)
     try:
         cols, rows = run_select(engine, state["sql"])
+        cfg = (config or {}).get("configurable", {}) if config else {}
+        if cfg.get("deny_columns"):  # demo DB: never return an email or hash, whatever the query
+            rows = redact_pii(rows)
         out: dict = {"columns": cols, "rows": rows, "error": None}
         if not rows:  # 0 rows often means a filter value that doesn't exist — gather the real values
-            cfg = (config or {}).get("configurable", {}) if config else {}
             hint = _empty_hint(engine, state["sql"], cfg.get("deny_columns", frozenset()))
             if hint:
                 out["hint"] = hint
