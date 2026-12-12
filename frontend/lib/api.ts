@@ -122,8 +122,13 @@ export async function postQuery(
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Client-Id": clientId() },
     body: JSON.stringify({ question, ...modelFields(byo), database_url: databaseUrl, sample }),
+  }).catch(() => {
+    // A network error, or a server crash that dropped the CORS headers — the browser hides which.
+    throw new Error(byo
+      ? "The query failed before the server could answer. Check your API key and model, then try again."
+      : "Could not reach the PromptDB server. It may be waking up; try again in a minute.");
   });
-  const body = await r.json();
+  const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(body.detail || `query ${r.status}`);
   return body;
 }

@@ -90,6 +90,10 @@ export default function Page() {
       const src = ctx?.source ?? source;       // override lets onConnected run before state settles
       const url = ctx?.dbUrl ?? dbUrl;
       if (!q.trim() || running) return;
+      if (byo && byo.preset !== "custom" && !byo.apiKey.trim()) {
+        setNotice("Paste your API key first, or switch the model back to Demo key.");
+        return;
+      }
       if (src === "custom" && !url) {
         setNotice("Connect a database first, or switch to the FireScope demo.");
         return;
