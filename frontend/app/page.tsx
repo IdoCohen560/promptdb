@@ -180,7 +180,7 @@ export default function Page() {
           {isExample && (
             <p className="prose" style={{ margin: "0 0 14px", fontSize: 13, color: "var(--ink-muted)" }}>
               A worked example on the <a href={FIRESCOPE_SITE} target="_blank" rel="noreferrer" style={{ color: "var(--ink)", textDecoration: "underline", textUnderlineOffset: 2 }}>FireScope</a> wildfire database.
-              Edit the question above (or click a chip) and hit <strong style={{ color: "var(--ink)" }}>run</strong> to query live.
+              Type a question above (or click a chip) and hit <strong style={{ color: "var(--ink)" }}>run</strong> to query live.
             </p>
           )}
           <FlowRail status={status} attempts={attempts} />
@@ -191,7 +191,7 @@ export default function Page() {
                 generated SQL
                 <span style={{ color: "var(--ok)", border: "1px solid var(--ok)", borderRadius: 2, padding: "0 5px", fontSize: 9.5 }}>READ-ONLY</span>
               </div>
-              <pre style={{ margin: 0, padding: "13px 15px", background: "var(--paper)", border: "1px solid var(--line)", borderRadius: 3, fontFamily: "var(--font-mono)", fontSize: 13, lineHeight: 1.6, overflowX: "auto", color: "var(--ink)" }}>
+              <pre style={{ margin: 0, padding: "13px 15px", background: "var(--paper)", border: "1px solid var(--line)", borderRadius: 3, fontFamily: "var(--font-mono)", fontSize: 13, lineHeight: 1.6, whiteSpace: "pre-wrap", overflowWrap: "anywhere", color: "var(--ink)" }}>
                 {result.sql.trim()}
               </pre>
             </div>

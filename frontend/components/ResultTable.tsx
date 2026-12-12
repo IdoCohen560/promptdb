@@ -27,6 +27,8 @@ export default function ResultTable({ columns, rows }: { columns: string[]; rows
   const [hover, setHover] = useState<{ r: number; c: number } | null>(null);
 
   const numericCols = columns.map((_, c) => isNumeric(c, rows));
+  // Identifiers are numbers but not magnitudes: right-align them, no bar.
+  const barCols = numericCols.map((n, c) => n && !/(^|_)id$/i.test(columns[c]));
   const maxAbs = columns.map((_, c) =>
     numericCols[c] ? Math.max(1, ...rows.map((r) => Math.abs(Number(r[c])) || 0)) : 0,
   );
@@ -69,12 +71,13 @@ export default function ResultTable({ columns, rows }: { columns: string[]; rows
                 onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
               {r.map((v, ci) => {
                 const numeric = numericCols[ci];
-                const frac = numeric ? (Math.abs(Number(v)) || 0) / maxAbs[ci] : 0;
+                const bar = barCols[ci];
+                const frac = bar ? (Math.abs(Number(v)) || 0) / maxAbs[ci] : 0;
                 const isHot = hover?.r === ri && hover?.c === ci;
                 return (
                   <td
                     key={ci}
-                    onMouseEnter={() => numeric && setHover({ r: ri, c: ci })}
+                    onMouseEnter={() => bar && setHover({ r: ri, c: ci })}
                     onMouseLeave={() => setHover(null)}
                     style={{
                       position: "relative", textAlign: numeric ? "right" : "left", padding: "6px 14px",
@@ -83,7 +86,7 @@ export default function ResultTable({ columns, rows }: { columns: string[]; rows
                       cursor: numeric ? "default" : "auto",
                     }}
                   >
-                    {numeric && (
+                    {bar && (
                       <span
                         className="pdb-bar"
                         aria-hidden
