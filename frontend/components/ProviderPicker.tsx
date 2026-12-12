@@ -11,7 +11,7 @@ const PRESETS: { id: Preset | "demo"; label: string }[] = [
 ];
 
 const DEFAULT_MODEL: Record<Preset, string> = {
-  openrouter: "anthropic/claude-3.5-sonnet",
+  openrouter: "anthropic/claude-sonnet-4.6",
   openai: "gpt-4o-mini",
   anthropic: "claude-sonnet-4-6",
   custom: "",
