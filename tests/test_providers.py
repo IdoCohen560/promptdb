@@ -1,6 +1,5 @@
 """P8g verification: OpenAI-compatible provider router (no network, no keys)."""
 
-import os
 
 from promptdb.agent.providers import PRESETS, make_llm, model_for
 

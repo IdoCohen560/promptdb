@@ -7,7 +7,7 @@ import type { Schema } from "@/lib/types";
 
 gsap.registerPlugin(useGSAP);
 
-const W = 158;
+const W = 200; // fits the longest demo table name (24 chars) at 12px mono
 const ROW_H = 17;
 const HEAD_H = 28;
 const MAX_COLS_SHOWN = 5;
@@ -15,7 +15,13 @@ const GAP_X = 52;
 const GAP_Y = 46;
 const PAD = 28;
 
-const nodeHeight = (shown: number) => HEAD_H + shown * ROW_H + 8;
+// `more` reserves a row for the "+N more" line so it sits inside the box.
+const nodeHeight = (shown: number, more = false) => HEAD_H + (shown + (more ? 1 : 0)) * ROW_H + 8;
+// IBM Plex Mono advances 0.6em; truncate with an ellipsis instead of overflowing the node.
+const fit = (s: string, fontPx: number, room: number) => {
+  const max = Math.floor(room / (fontPx * 0.6));
+  return s.length <= max ? s : s.slice(0, max - 1) + "\u2026";
+};
 
 /** The live database schema as an ER blueprint. Tables are nodes, foreign keys are ink-blue edges.
  *  Interactive: hover a table to light it and its relationships; the rest recedes. Edges draw in
@@ -62,15 +68,15 @@ export default function SchemaBlueprint({
     return {
       table: t, shown,
       x: PAD + col * (W + GAP_X),
-      y: PAD + row * (nodeHeight(MAX_COLS_SHOWN) + GAP_Y),
-      h: nodeHeight(shown),
+      y: PAD + row * (nodeHeight(MAX_COLS_SHOWN, true) + GAP_Y),
+      h: nodeHeight(shown, t.columns.length > shown),
       cx: PAD + col * (W + GAP_X) + W / 2,
     };
   });
   const pos = new Map(layout.map((l) => [l.table.name, l]));
   const rows = Math.ceil(n / cols);
   const vw = PAD * 2 + cols * W + (cols - 1) * GAP_X;
-  const vh = PAD * 2 + rows * nodeHeight(MAX_COLS_SHOWN) + (rows - 1) * GAP_Y;
+  const vh = PAD * 2 + rows * nodeHeight(MAX_COLS_SHOWN, true) + (rows - 1) * GAP_Y;
 
   useGSAP(
     () => {
@@ -139,6 +145,7 @@ export default function SchemaBlueprint({
               transform: `translateY(${lift}px)`, transition: "opacity 0.2s, transform 0.2s var(--ease)",
             }}
           >
+            <title>{table.name}</title>
             <rect x={x} y={y} width={W} height={h} rx={3} fill="var(--paper-panel)"
                   stroke={selected === table.name ? "var(--data-strong)" : on ? "var(--line-strong)" : "var(--line)"}
                   strokeWidth={selected === table.name ? 2 : on ? 1.5 : 1}
@@ -146,12 +153,12 @@ export default function SchemaBlueprint({
             <rect x={x} y={y} width={W} height={HEAD_H} rx={3} fill={on ? "var(--line-strong)" : "var(--line)"} style={{ transition: "fill 0.2s" }} />
             <rect x={x} y={y + HEAD_H - 6} width={W} height={6} fill={on ? "var(--line-strong)" : "var(--line)"} style={{ transition: "fill 0.2s" }} />
             <text x={x + 10} y={y + 18} fill="var(--paper-panel)" fontFamily="var(--font-mono)" fontSize={12} fontWeight={600} letterSpacing="0.02em">
-              {table.name}
+              {fit(table.name, 12.5, W - 20)}
             </text>
             {table.columns.slice(0, shown).map((c, j) => (
               <g key={c.name}>
                 <text x={x + 10} y={y + HEAD_H + 13 + j * ROW_H} fill="var(--ink)" fontFamily="var(--font-mono)" fontSize={11} fontWeight={c.pk ? 600 : 400}>
-                  {c.name}
+                  {fit(c.name, 11, W - (c.pk ? 44 : 20))}
                 </text>
                 {c.pk && (
                   <text x={x + W - 10} y={y + HEAD_H + 13 + j * ROW_H} fill="var(--data-strong)" fontFamily="var(--font-mono)" fontSize={9} fontWeight={600} textAnchor="end" letterSpacing="0.08em">
