@@ -7,6 +7,9 @@ This is defense-in-depth on top of the read-only DB connection — it rejects mu
 import re
 from typing import Optional
 
+import sqlglot
+from sqlglot import exp
+
 # Statement-initiating mutation keywords. A read-only SELECT never contains these as
 # bare tokens. \b treats "_" as a word char, so "last_update" does NOT match "update".
 _MUTATION_RE = re.compile(
@@ -16,13 +19,18 @@ _MUTATION_RE = re.compile(
 # Table referenced after FROM or JOIN (optionally schema-qualified / quoted).
 _TABLE_RE = re.compile(r'\b(?:from|join)\s+["\']?(?:\w+\.)?(\w+)', re.IGNORECASE)
 
-# A column wildcard in the select list ("SELECT *", "SELECT t.*", ", *") — NOT count(*).
-_STAR_RE = re.compile(r"select\s+(?:distinct\s+)?\*|,\s*\*|\b\w+\.\*", re.IGNORECASE)
-
 # Whole-row serializers return every column without naming any (e.g. row_to_json(u)).
 _WHOLE_ROW_RE = re.compile(
     r"\b(?:row_to_json|to_jsonb?|json_agg|jsonb_agg|json_object_agg|jsonb_object_agg|hstore|row)\s*\(",
     re.IGNORECASE,
+)
+
+# Postgres U&"\0065mail" spells a column without its letters; nothing in the demo needs it.
+_UNICODE_IDENT_RE = re.compile(r"\bu&|\buescape\b", re.IGNORECASE)
+
+# Catalog/admin helpers and functions that execute SQL passed as a string.
+_DANGER_FN_RE = re.compile(
+    r"_to_xml|xmlschema|^pg_|^lo_|^dblink|^ts_stat$|^current_setting$|^set_config$|^query_to"
 )
 
 # Values that must never leave the demo even if a query slips past the column guard.
@@ -59,21 +67,46 @@ def validate_table_access(sql: str, denied: set[str]) -> Optional[str]:
 
 
 def validate_credentials(sql: str, deny_columns: set[str], star_tables: set[str]) -> Optional[str]:
-    """Keep credential material out of the public demo: block any reference to a denied column
-    (e.g. password_hash), and block `SELECT *` on tables that hold one (so it can't leak via a
-    wildcard). The full schema is still visible and everything else is queryable."""
+    """Keep PII out of the public demo. Parses the query (regex over SQL text was bypassable) and
+    blocks: any identifier naming a denied column; a wildcard or whole-row reference (`u`, `u::text`,
+    `(u).*`, `TABLE users`) when a guarded table is read; system catalogs (pg_stats leaks values);
+    and functions that serialize rows or run SQL from a string (query_to_xml, ts_stat, dblink...)."""
     if not deny_columns and not star_tables:
         return None
-    low = sql.lower()
-    for c in deny_columns:
-        if re.search(rf"\b{re.escape(c.lower())}\b", low):
-            return f"the demo does not expose the '{c}' column"
-    for t in star_tables:
-        if re.search(rf"\b{re.escape(t.lower())}\b", low):
-            if _STAR_RE.search(sql):
-                return f"select explicit columns instead of * from '{t}' in the demo"
-            if _WHOLE_ROW_RE.search(sql):
-                return f"whole-row functions are not allowed on '{t}' in the demo; name the columns"
+    if _UNICODE_IDENT_RE.search(sql):
+        return "unicode-escaped identifiers are not allowed in the demo"
+    try:
+        tree = sqlglot.parse_one(sql, read="postgres")
+    except sqlglot.errors.SqlglotError:
+        return "the demo could not parse this query; write a plain SELECT with named columns"
+    deny = {c.lower() for c in deny_columns}
+    stars = {t.lower() for t in star_tables}
+    ctes = {c.alias_or_name.lower() for c in tree.find_all(exp.CTE)}
+    tables = [t for t in tree.find_all(exp.Table) if t.name.lower() not in ctes]
+    for t in tables:
+        if (t.db and t.db.lower() != "public") or t.name.lower().startswith("pg_"):
+            return f"the demo only exposes its own tables, not '{t.sql()}'"
+    for i in tree.find_all(exp.Identifier):
+        if i.name.lower() in deny:
+            return f"the demo does not expose the '{i.name.lower()}' column"
+    for f in tree.find_all(exp.Func):
+        name = (f.name if isinstance(f, exp.Anonymous) else f.sql_name()).lower()
+        if _DANGER_FN_RE.search(name):
+            return f"the function '{name}' is not allowed in the demo"
+    guarded = next((t.name.lower() for t in tables if t.name.lower() in stars), None)
+    if not guarded:
+        return None
+    # A bare relation name used as a value is the whole row (Postgres composite), e.g. SELECT u FROM users u.
+    rels = ctes | {t.name.lower() for t in tables} | {a.name.lower() for a in tree.find_all(exp.TableAlias)}
+    for c in tree.find_all(exp.Column):
+        if not c.table and c.name.lower() in rels:
+            return f"whole-row references are not allowed on '{guarded}' in the demo; name the columns"
+    for s in tree.find_all(exp.Star):
+        if not isinstance(s.parent, exp.Count):
+            return f"select explicit columns instead of * from '{guarded}' in the demo"
+    for f in tree.find_all(exp.Func):
+        if _WHOLE_ROW_RE.match(f"{(f.name if isinstance(f, exp.Anonymous) else f.sql_name()).lower()}("):
+            return f"whole-row functions are not allowed on '{guarded}' in the demo; name the columns"
     return None
 
 

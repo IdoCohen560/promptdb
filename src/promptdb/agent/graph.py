@@ -165,7 +165,10 @@ def sql_executor(state: AgentState, config=None) -> dict:
                 out["hint"] = hint
         return out
     except Exception as exc:  # noqa: BLE001 — surface any DB error to the agent for retry
-        return {"error": str(exc)}
+        err = str(exc)
+        if ((config or {}).get("configurable") or {}).get("deny_columns"):  # DB errors echo values
+            err = redact_pii([[err]])[0][0]
+        return {"error": err}
 
 
 def _render(columns: list[str], rows: list[list], limit: int = 30) -> str:

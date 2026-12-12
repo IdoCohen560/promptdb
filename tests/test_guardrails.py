@@ -30,6 +30,48 @@ def test_demo_pii_floor_and_whole_row_guard():
     assert validate_credentials("SELECT tile_lat, kbdi FROM feature_cache_kbdi", cols, stars) is None
 
 
+def test_demo_guard_blocks_agy_bypasses():
+    """Bypasses found by an adversarial review of the regex guard (2026-12-11); each must stay blocked."""
+    from promptdb.api.sample_seed import deny_columns, star_guard_tables
+    cols, stars = deny_columns(), star_guard_tables()
+    for sql in [
+        "SELECT reverse(u::text) FROM users u",
+        "SELECT ul FROM user_locations ul",
+        "SELECT reverse(string_agg(u::text, chr(10))) FROM users u",
+        "SELECT reverse(json_build_object('r', u)::text) FROM users u",
+        "SELECT ALL * FROM user_locations",
+        "SELECT /*x*/ * FROM user_locations",
+        "SELECT DISTINCT ON (id) * FROM user_locations",
+        'SELECT "u".* FROM user_locations "u"',
+        "SELECT (u).* FROM user_locations u",
+        "SELECT u . * FROM user_locations u",
+        "SELECT reverse(row_to_json/*x*/(u)::text) FROM users u",
+        'SELECT reverse("row_to_json"(u)::text) FROM users u',
+        r'SELECT reverse(U&"\0065mail"), reverse(U&"\0070assword_hash") FROM users',
+        r'SELECT * FROM U&"\0075ser_locations"',
+        "SELECT tablename, reverse(most_common_vals::text) FROM pg_stats WHERE schemaname = 'public'",
+        "SELECT * FROM information_schema.columns",
+        "SELECT reverse(schema_to_xml('public', true, false, '')::text)",
+        "SELECT reverse(query_to_xml('SELECT ' || chr(101) || 'mail FROM ' || 'us' || 'ers', false, true, '')::text)",
+        "SELECT reverse(table_to_xml('users'::regclass, true, false, '')::text)",
+        "WITH t AS (TABLE users) SELECT reverse(t::text) FROM t",
+        "SELECT (u::text)::int FROM users u",
+        'SELECT reverse("email") FROM users',
+        "SELECT a.x FROM (SELECT ul AS x FROM user_locations ul) a",
+        "SELECT s FROM (SELECT id, address FROM user_locations) s",
+    ]:
+        assert validate_credentials(sql, cols, stars) is not None, sql
+    # ordinary demo questions still pass
+    for sql in [
+        "SELECT r.name, COUNT(*) FROM users u JOIN roles r ON r.id = u.role_id GROUP BY r.name ORDER BY 2 DESC",
+        "SELECT * FROM news_articles LIMIT 5",
+        "SELECT u.id, COUNT(a.id) FROM users u LEFT JOIN alerts a ON a.user_id = u.id GROUP BY u.id",
+        "WITH c AS (SELECT user_id, COUNT(*) n FROM user_locations GROUP BY user_id) SELECT user_id, n FROM c",  # * over a guarded CTE is blocked on purpose
+        "SELECT name, zip_code FROM user_locations WHERE created_at > now() - interval '7 days'",
+    ]:
+        assert validate_credentials(sql, cols, stars) is None, sql
+
+
 def test_redact_pii():
     rows = [[1, "a.b+c@uni.edu", "(1,x@y.com,scrypt:32768:8:1$abc$def)", None, 2.5, "breaking"]]
     out = redact_pii(rows)[0]

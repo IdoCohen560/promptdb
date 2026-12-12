@@ -17,6 +17,7 @@ dependencies = [
     "mcp==1.27.2",
     "langsmith==0.8.9",
     "SQLAlchemy>=2.0",
+    "sqlglot>=25",
     "typer>=0.12",
     "rich>=13.7",
     "python-dotenv>=1.0",

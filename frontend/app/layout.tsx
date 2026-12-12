@@ -15,10 +15,15 @@ const inter = Inter({
   display: "swap",
 });
 
+const DESCRIPTION =
+  "A text-to-SQL agent that reads your schema, writes a read-only query, self-corrects, and explains the result. 69.3% on Spider dev.";
+
 export const metadata: Metadata = {
+  metadataBase: new URL("https://promptdb-ai.vercel.app"),
   title: "PromptDB — ask your database in English",
-  description:
-    "A text-to-SQL agent that reads your schema, writes a read-only query, self-corrects, and explains the result. 69.3% on Spider dev.",
+  description: DESCRIPTION,
+  openGraph: { title: "PromptDB — ask your database in English", description: DESCRIPTION, type: "website" },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
